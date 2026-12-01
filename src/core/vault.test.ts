@@ -166,6 +166,10 @@ test('lists: renamed in the plugin or the vault, removed in either, added in eit
   const movedThere = run({ files: files.map((file) => (file.name === 'Work.md' ? { ...file, name: 'Office.md' } : file)), base })
   assert.deepEqual(movedThere.lists, [lists[0], { id: 'work', title: 'Office' }])
   assert.deepEqual(movedThere.writes, [])
+  // A list renamed in the vault keeps its default project.
+  const office = files.map((file) => (file.name === 'Work.md' ? { ...file, name: 'Office.md' } : file))
+  const withProject = run({ lists: [lists[0], { ...lists[1], project: 'web' }], files: office, base })
+  assert.deepEqual(withProject.lists[1], { id: 'work', title: 'Office', project: 'web' })
 
   const removedThere = run({ files: files.filter((file) => file.name !== 'Work.md'), base })
   assert.deepEqual(removedThere.lists, [lists[0]])

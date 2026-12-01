@@ -388,7 +388,7 @@ export function syncVault(input: VaultSyncInput): VaultSyncResult {
       const fileTitle = stemOf(found.file.name)
       // Renamed in the vault, or met for the first time: the note's name is the title.
       const renamedThere = was ? list.title === was.title && found.file.name !== was.file : list.title !== fileTitle
-      lists.push(renamedThere ? { id: list.id, title: fileTitle } : list)
+      lists.push(renamedThere ? { ...list, title: fileTitle } : list)
     } else if (was && list.title === was.title && list.id !== DEFAULT_LIST) {
       gone.add(list.id)
       notes.push(`list "${list.title}" was removed from the vault`)
