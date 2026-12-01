@@ -33,6 +33,7 @@ import {
   setDone,
   setList,
   setListProject,
+  shownTitle,
   startSend,
   toggled,
   updateTodo,
@@ -332,6 +333,12 @@ test('each list shows its own to-dos, and archived ones only under Archived', ()
   assert.deepEqual(ids(visibleTodos(stateOf({ todos, prefs: { ...prefs, list: 'work' } }), TODAY)), ['w'])
   assert.deepEqual(ids(visibleTodos(stateOf({ todos, prefs: { ...prefs, view: 'all' } }), TODAY)), ['c', 'a', 'd', 'b'])
   assert.deepEqual(ids(visibleTodos(stateOf({ todos, prefs: { ...prefs, view: 'archived' } }), TODAY)), ['z'])
+  // All lists shows every list's to-dos, whichever list new ones go to.
+  const all = stateOf({ todos, prefs: { ...prefs, list: 'work' }, allLists: true })
+  assert.deepEqual(ids(visibleTodos(all, TODAY)), ['c', 'a', 'd', 'w'])
+  assert.equal(shownTitle(all), 'All lists')
+  assert.equal(shownTitle({ ...all, allLists: false }), 'Work')
+  assert.equal(initialState().allLists, false)
 })
 
 test('filters by tag and due day, sorts by due day, and searches tags', () => {
