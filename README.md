@@ -1,10 +1,10 @@
 # Simple Todo Vault
 
+![Simple Todo Vault: to-dos beside your work, ready to hand to an agent](docs/media/cover.png)
+
 A to-do list in [Orca](https://www.onorca.dev)'s right sidebar: Markdown to-dos with priorities, due days, tags and lists, that you can hand to an agent and follow, and that can live in an Obsidian vault so Obsidian Sync carries them to your other machines.
 
 This is a fork of [csavur/simple-todo](https://github.com/csavur/simple-todo). It adds [the vault folder](#obsidian-vault), and has its own plugin id (`simple-todo-vault`), inbox and agent skill, so the two can be installed side by side.
-
-![The Simple Todo Vault panel](assets/cover.png)
 
 ## Install
 
