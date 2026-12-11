@@ -4,26 +4,35 @@
 //   ---
 //   simple-todo-list: work
 //   ---
-//   - [ ] Fix the login redirect !high @web #bug due:2026-11-20 %%id:mhx1-k3x9a created:1763550000000%%
+//   - [ ] Fix the login redirect %%WEB-12 id:mhx1-k3x9a created:1763550000000 color:violet%% #bug #project/web ⏫ 📅 2026-11-20
 //     Notes under the to-do, indented.
 //
 //   ## Done
 //
-//   - [x] Ship it %%id:mhx2-b7d1q created:1763540000000 done:1763551000000%%
+//   - [x] Ship it %%WEB-9 id:mhx2-b7d1q created:1763540000000 done:1763551000000%% ✅ 2026-11-19
 //
 //   ## Archived
 //   ...
 //
-// The `%%…%%` part is an Obsidian comment, hidden when reading, that keeps what the markers do
-// not: the to-do's id and its times. A line typed without one is a new to-do.
+// A line reads as Obsidian's Tasks plugin writes one: the to-do's text, its #tags (the project as
+// `#project/name`), its priority (🔺 ⏫ 🔼 🔽) and its due and done days (📅 ✅), so it looks at
+// home in Obsidian and the Tasks plugin can query it. The `%%…%%` part is an Obsidian comment,
+// hidden when reading, that keeps what the line does not show: the to-do's address (which never
+// changes, on any machine), its id, its exact times and its card color. It comes right after the
+// text, because the Tasks plugin reads its fields from the end of the line and stops at anything
+// else. A line typed without one is a new to-do; the plugin's own markers (`!high @web due:…`)
+// are read too, as is the hidden part at the end of a line, where it was first written. What a
+// note cannot hold (the agent a to-do was sent to, and what it reported) stays with the plugin's
+// copy, on its own machine.
 //
 // Both sides can change between two syncs. What was in step at the last sync (the base) says
 // which side changed each to-do and each list: a change on one side is taken to the other, and
 // when both changed, the plugin's side wins. Only notes that carry `simple-todo-list` in their
 // frontmatter are ever read, written or removed. Everything here is pure; the worker does the disk.
 import { parseQuickLine, type ListName } from './transfer.ts'
-import { listOf, priorityOf } from './todos.ts'
-import { DEFAULT_LIST, type Todo } from './types.ts'
+import { isHue, type Hue } from './palette.ts'
+import { dayOf, listOf, priorityOf, REF } from './todos.ts'
+import { DEFAULT_LIST, type Priority, type Todo } from './types.ts'
 
 /** The frontmatter key that marks a note as a list, and holds the list's id. */
 export const LIST_KEY = 'simple-todo-list'
@@ -65,12 +74,16 @@ export interface VaultSyncResult {
   deletes: string[]
   base: VaultBase
   notes: string[]
+  /** Lists removed in the vault whose to-dos were moved to the first list, with how many. */
+  moved: { title: string; count: number }[]
 }
 
 // --- reading a note --------------------------------------------------------------------------
 
 interface Meta {
   id?: string
+  ref?: string
+  color?: Hue
   created?: number
   done?: number
   archived?: number
@@ -102,11 +115,17 @@ export interface ParsedNote {
 
 const ITEM = /^[-*+]\s+(?:\[([ xX])\](?:\s+|$))?(.*)$/
 const HEADING = /^#{1,6}\s+(.*?)\s*#*\s*$/
-const META = /\s*%%((?:\s*\w+:\S+)*)\s*%%\s*$/
+/** The hidden part, wherever it is in the line: after the text, or at its end as first written. */
+const META = /\s*%%((?:\s*[^\s%]+)*)\s*%%/
 
 function parseMeta(text: string): Meta {
   const meta: Meta = {}
   for (const token of text.trim().split(/\s+/)) {
+    // The address comes first, bare, so a reader sees it.
+    if (REF.test(token)) {
+      meta.ref = token
+      continue
+    }
     const [key, ...rest] = token.split(':')
     const value = rest.join(':')
     if (!value) {
@@ -114,6 +133,10 @@ function parseMeta(text: string): Meta {
     }
     if (key === 'id' || key === 'from') {
       meta[key] = value
+    } else if (key === 'ref' && REF.test(value)) {
+      meta.ref = value
+    } else if (key === 'color' && isHue(value)) {
+      meta.color = value
     } else if (key === 'created' || key === 'done' || key === 'archived') {
       const time = Number(value)
       if (Number.isFinite(time)) {
@@ -162,12 +185,17 @@ export function parseNote(source: string): ParsedNote {
     if (!current) {
       return
     }
-    const comment = META.exec(current.head)
-    const first = (comment ? current.head.slice(0, comment.index) : current.head).trim()
+    // A `%%…%%` that names no to-do is the person's own comment, and part of the text.
+    const found = META.exec(current.head)
+    const meta = found ? parseMeta(found[1]) : {}
+    const comment = found && (meta.id || meta.ref) ? found : null
+    const first = (comment ? `${current.head.slice(0, comment.index)} ${current.head.slice(comment.index + comment[0].length)}` : current.head)
+      .replace(/\s+/g, ' ')
+      .trim()
     const body = tidyBlock(current.body).replace(/^\n+/, '')
     if (first || body) {
       items.push({
-        meta: comment ? parseMeta(comment[1]) : {},
+        meta: comment ? meta : {},
         checked: current.checked,
         archived,
         first,
@@ -214,27 +242,40 @@ function indent(text: string): string {
     .join('\n')
 }
 
-function markersOf(todo: Todo): string[] {
+/** The Tasks plugin's priority signs, as they map to the plugin's priorities. */
+const PRIORITY_SIGNS: Record<Exclude<Priority, 'none'>, string> = { urgent: '🔺', high: '⏫', medium: '🔼', low: '🔽' }
+const SIGN_PRIORITIES: Record<string, Priority> = { '🔺': 'urgent', '⏫': 'high', '🔼': 'medium', '🔽': 'low', '⏬': 'low' }
+
+/** A project as an Obsidian tag: `#project/web-app`. A tag holds no spaces or punctuation but `-`, `_` and `/`. */
+export function projectTag(project: string): string {
+  return `#project/${project.trim().replace(/[^\p{L}\p{N}_/-]+/gu, '-')}`
+}
+
+/** What the line shows after the text, in the order the Tasks plugin writes it. */
+function fieldsOf(todo: Todo): string[] {
   const priority = priorityOf(todo)
   return [
-    priority === 'none' ? '' : `!${priority}`,
-    todo.project ? `@${todo.project.replace(/\s+/g, '-')}` : '',
     ...(todo.tags ?? []).map((tag) => `#${tag}`),
-    todo.due ? `due:${todo.due}` : ''
+    todo.project ? projectTag(todo.project) : '',
+    priority === 'none' ? '' : PRIORITY_SIGNS[priority],
+    todo.due ? `📅 ${todo.due}` : '',
+    todo.done && todo.doneAt !== undefined ? `✅ ${dayOf(todo.doneAt)}` : ''
   ].filter(Boolean)
 }
 
-/** One to-do as a list item: its first line with the markers and the comment, the rest indented under it. */
+/** One to-do as a list item: its first line, the hidden part and its fields, the rest indented under it. */
 export function renderItem(todo: Todo): string {
   const [first, ...rest] = todo.text.split('\n')
   const meta = [
+    todo.ref ?? '',
     `id:${todo.id}`,
     `created:${todo.createdAt}`,
     todo.doneAt !== undefined ? `done:${todo.doneAt}` : '',
     todo.archivedAt !== undefined ? `archived:${todo.archivedAt}` : '',
-    todo.origin === 'agent' ? 'from:agent' : ''
+    todo.origin === 'agent' ? 'from:agent' : '',
+    todo.color ? `color:${todo.color}` : ''
   ].filter(Boolean)
-  const head = [`- [${todo.done ? 'x' : ' '}]`, first.trim(), ...markersOf(todo), `%%${meta.join(' ')}%%`]
+  const head = [`- [${todo.done ? 'x' : ' '}]`, first.trim(), `%%${meta.join(' ')}%%`, ...fieldsOf(todo)]
     .filter(Boolean)
     .join(' ')
   // Only blank lines go: the body's own indentation (a nested list) is part of it.
@@ -280,7 +321,9 @@ function canon(todo: Todo): string {
     todo.doneAt ?? null,
     todo.archivedAt ?? null,
     listOf(todo),
-    todo.origin ?? null
+    todo.origin ?? null,
+    todo.ref ?? null,
+    todo.color ?? null
   ])
 }
 
@@ -303,23 +346,91 @@ function sameText(a: string, b: string): boolean {
   return a.replace(/\r\n?/g, '\n') === b.replace(/\r\n?/g, '\n')
 }
 
+const DAY = '(\\d{4}-\\d{2}-\\d{2})'
+
+/** A day as a moment: its noon, local time, so it reads back as the same day anywhere near. */
+function noonOf(day: string): number {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(year, month - 1, date, 12).getTime()
+}
+
+/**
+ * What a line shows: the Tasks plugin's fields (priority signs, 📅 due and ✅ done days, a
+ * `#project/…` tag) wherever they are, then the plugin's own markers and #tags, as typed.
+ */
+export function parseLine(line: string, today: string): ReturnType<typeof parseQuickLine> & { doneDay?: string; createdDay?: string } {
+  let rest = ` ${line} `
+  let priority: Priority | undefined
+  let due: string | undefined
+  let doneDay: string | undefined
+  let createdDay: string | undefined
+  let project: string | undefined
+  const take = (pattern: RegExp, keep: (value: string) => void) => {
+    rest = rest.replace(pattern, (_, value: string) => {
+      keep(value)
+      return ' '
+    })
+  }
+  take(/\s(🔺|⏫|🔼|🔽|⏬)\uFE0F?(?=\s)/gu, (sign) => (priority ??= SIGN_PRIORITIES[sign]))
+  take(new RegExp(`\\s(?:📅|📆|🗓)\\uFE0F?\\s*${DAY}(?=\\s)`, 'gu'), (day) => (due ??= day))
+  take(new RegExp(`\\s✅\\uFE0F?\\s*${DAY}(?=\\s)`, 'gu'), (day) => (doneDay ??= day))
+  take(new RegExp(`\\s➕\\uFE0F?\\s*${DAY}(?=\\s)`, 'gu'), (day) => (createdDay ??= day))
+  take(/\s#project\/([^\s#]+)(?=\s)/giu, (name) => (project ??= name))
+  const typed = parseQuickLine(rest.replace(/\s+/g, ' ').trim(), today)
+  return {
+    ...typed,
+    ...((priority ?? typed.priority) ? { priority: priority ?? typed.priority } : {}),
+    ...((due ?? typed.due) ? { due: due ?? typed.due } : {}),
+    ...((project ?? typed.project) ? { project: project ?? typed.project } : {}),
+    ...(doneDay ? { doneDay } : {}),
+    ...(createdDay ? { createdDay } : {})
+  }
+}
+
 /** A to-do as a note's item says it is, keeping what the note cannot hold from the plugin's copy. */
 function fromItem(item: VaultItem, id: string, list: string, previous: Todo | undefined, now: number, today: string): Todo | null {
-  const fields = parseQuickLine(item.first, today)
+  // Every field a note does not hold is kept as the plugin has it: the agent and its report now,
+  // and whatever is added later. The rest is the note's to say.
+  const {
+    id: _id,
+    text: _text,
+    done: _done,
+    createdAt: _createdAt,
+    project: _project,
+    priority: _priority,
+    tags: _tags,
+    due: _due,
+    doneAt: _doneAt,
+    archivedAt: _archivedAt,
+    list: _list,
+    origin: _origin,
+    ref: _ref,
+    color: _color,
+    ...kept
+  } = previous ?? ({} as Partial<Todo>)
+  const fields = parseLine(item.first, today)
   const text = [fields.text, item.body].filter(Boolean).join('\n')
   if (!text) {
     return null
   }
-  // `@My-App` is how "My App" is written: still the same project.
+  // `#project/My-App` (or `@My-App`) is how "My App" is written: still the same project.
   const project =
-    previous?.project && fields.project === previous.project.replace(/\s+/g, '-') ? previous.project : fields.project
-  const doneAt = item.checked ? (item.meta.done ?? previous?.doneAt ?? now) : undefined
+    previous?.project &&
+    (fields.project === projectTag(previous.project).slice('#project/'.length) || fields.project === previous.project.replace(/\s+/g, '-'))
+      ? previous.project
+      : fields.project
+  // The exact time when the hidden part has it; else the day a line typed in Obsidian names.
+  const doneAt = item.checked ? (item.meta.done ?? previous?.doneAt ?? (fields.doneDay ? noonOf(fields.doneDay) : now)) : undefined
   const archivedAt = item.archived ? (item.meta.archived ?? previous?.archivedAt ?? now) : undefined
+  // The address is the note's, as another machine gave it; else the plugin's: it never changes.
+  const ref = item.meta.ref ?? previous?.ref
   return {
+    ...kept,
     id,
+    ...(ref ? { ref } : {}),
     text,
     done: item.checked,
-    createdAt: item.meta.created ?? previous?.createdAt ?? now,
+    createdAt: item.meta.created ?? previous?.createdAt ?? (fields.createdDay ? noonOf(fields.createdDay) : now),
     ...(project ? { project } : {}),
     ...(fields.priority ? { priority: fields.priority } : {}),
     ...(fields.tags ? { tags: fields.tags } : {}),
@@ -327,8 +438,8 @@ function fromItem(item: VaultItem, id: string, list: string, previous: Todo | un
     ...(doneAt !== undefined ? { doneAt } : {}),
     ...(archivedAt !== undefined ? { archivedAt } : {}),
     ...(list !== DEFAULT_LIST ? { list } : {}),
-    ...(previous?.agent ? { agent: previous.agent } : {}),
-    ...(item.meta.from === 'agent' || previous?.origin === 'agent' ? { origin: 'agent' as const } : {})
+    ...(item.meta.from === 'agent' || previous?.origin === 'agent' ? { origin: 'agent' as const } : {}),
+    ...(item.meta.color ? { color: item.meta.color } : {})
   }
 }
 
@@ -373,7 +484,8 @@ export function syncVault(input: VaultSyncInput): VaultSyncResult {
       writes: [],
       deletes: [],
       base,
-      notes: [...notes, `no list notes in ${folder}, where there were some: not syncing`]
+      notes: [...notes, `no list notes in ${folder}, where there were some: not syncing`],
+      moved: []
     }
   }
 
@@ -388,7 +500,7 @@ export function syncVault(input: VaultSyncInput): VaultSyncResult {
       const fileTitle = stemOf(found.file.name)
       // Renamed in the vault, or met for the first time: the note's name is the title.
       const renamedThere = was ? list.title === was.title && found.file.name !== was.file : list.title !== fileTitle
-      lists.push(renamedThere ? { ...list, title: fileTitle } : list)
+      lists.push(renamedThere ? { id: list.id, title: fileTitle } : list)
     } else if (was && list.title === was.title && list.id !== DEFAULT_LIST) {
       gone.add(list.id)
       notes.push(`list "${list.title}" was removed from the vault`)
@@ -428,13 +540,20 @@ export function syncVault(input: VaultSyncInput): VaultSyncResult {
     }
   }
 
+  // A list's note deleted in the vault takes the list away, but not its to-dos: they go to the
+  // first list, where the next sync writes them. A note can go by accident, or in a sync.
+  const goneTitles = new Map(input.lists.filter((list) => gone.has(list.id)).map((list) => [list.id, list.title]))
+  const movedCount = new Map<string, number>()
   const todos: Todo[] = []
   const have = new Set<string>()
-  for (const todo of input.todos) {
-    const list = listOf(todo)
-    if (gone.has(list)) {
-      continue
+  for (const kept of input.todos) {
+    let todo = kept
+    if (gone.has(listOf(kept))) {
+      const { list: _list, ...rest } = kept
+      todo = rest
+      movedCount.set(listOf(kept), (movedCount.get(listOf(kept)) ?? 0) + 1)
     }
+    const list = listOf(todo)
     have.add(todo.id)
     const was = base.todos[todo.id]
     const found = inNotes.get(todo.id)
@@ -514,5 +633,9 @@ export function syncVault(input: VaultSyncInput): VaultSyncResult {
     }
   }
 
-  return { todos, lists, writes, deletes, base: next, notes }
+  const moved = [...movedCount].map(([id, count]) => ({ title: goneTitles.get(id) ?? id, count }))
+  for (const { title, count } of moved) {
+    notes.push(`the ${count} to-do${count === 1 ? '' : 's'} of "${title}" moved to the first list`)
+  }
+  return { todos, lists, writes, deletes, base: next, notes, moved }
 }

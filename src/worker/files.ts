@@ -1,18 +1,22 @@
 // The one file the worker reads outside the plugin: the inbox agents append to-dos to.
-import { readFile, rename, rm } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { decodeText } from './encoding.ts'
 
 /** Taking what the inbox holds, so tests can stand in for the disk. */
 export interface InboxFile {
   path: string
   /** The file's text, which is no longer in the inbox after; empty when there is nothing. */
   take(): Promise<string>
+  /** Makes the inbox's folder, so an agent told to append to the file can. */
+  prepare(): Promise<void>
 }
 
+/** The file's text, in whatever encoding the shells that appended to it wrote (see encoding.ts). */
 async function readIfThere(path: string): Promise<string> {
   try {
-    return await readFile(path, 'utf8')
+    return decodeText(await readFile(path))
   } catch {
     return ''
   }
@@ -32,6 +36,9 @@ export function inboxFileAt(path: string): InboxFile {
   }
   return {
     path,
+    async prepare() {
+      await mkdir(dirname(path), { recursive: true })
+    },
     async take() {
       // What a worker that stopped mid-take left behind comes first.
       const left = await drain()
@@ -48,5 +55,5 @@ export function inboxFileAt(path: string): InboxFile {
 }
 
 export function inboxFile(): InboxFile {
-  return inboxFileAt(join(homedir(), '.simple-todo-vault', 'inbox.md'))
+  return inboxFileAt(join(homedir(), '.simple-todo', 'inbox.md'))
 }

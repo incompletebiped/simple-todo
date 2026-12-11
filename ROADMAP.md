@@ -2,9 +2,10 @@
 
 | | Feature | Priority | Target | Progress |
 |:-:|:--|:-:|:-:|:-:|
-| ✅ | [Shipped](#-shipped) | — | v0.1 + fork | 11/11 |
+| ✅ | [Shipped](#-shipped) | — | v0.3.1 | 13/13 |
+| 🚫 | [Not planned](#-not-planned) | — | — | — |
 
-<sub>✅ Done · 🔨 In progress · 📋 Planned · 💭 Idea · 🚫 Not planned · Last updated: 2026-12-02</sub>
+<sub>✅ Done · 🔨 In progress · 📋 Planned · 💭 Idea · 🚫 Not planned · Last updated: 2026-12-07</sub>
 
 ---
 
@@ -13,19 +14,28 @@
 <details>
 <summary>Show completed work</summary>
 
-**Fork (Simple Todo Vault)** · 2026-11-19 to 2026-12-01
-- [x] Renamed to simple-todo-vault with its own plugin id, inbox and agent skill, so it installs beside the original
-- [x] Lists kept in step with an Obsidian vault folder
-- [x] Vault folder set from the list menu
-- [x] Quick add gets its own shortcut, Mod+Alt+Shift+/
+**Synced with upstream** · 2026-12-07
+- [x] Fork main matches csavur/simple-todo 0.3.1, which merged the fork's work (#4, #5, #6)
+
+**Contributed upstream** · 2026-11-19 to 2026-12-01
+- [x] Lists kept in step with an Obsidian vault folder (#4)
+- [x] Vault folder set from the list menu (#4)
+- [x] Each list has a default project (#5)
+- [x] All lists view of every list's to-dos (#6)
 - [x] Bundled orca CLI runs on Windows
 - [x] Agent skill link check fixed on Windows
-- [x] Each list has a default project
-- [x] All lists view of every list's to-dos
-- [x] Cover image in the README
 
-**v0.1.0** · 2026-11-12 (upstream)
-- [x] Simple Todo: Markdown to-dos with priorities, due days, tags and lists in Orca's sidebar
-- [x] Agent skill for adding to-dos
+**Upstream releases** · 2026-11-12 to 2026-12
+- [x] v0.1.0: Markdown to-dos with priorities, due days, tags and lists in Orca's sidebar, and an agent skill for adding to-dos
+- [x] v0.2.0: agents that report back
+- [x] v0.3.0 / v0.3.1: colors, simpler list menu, inbox read in any encoding, new screenshots
+
+**Fork only**
+- [x] Cover image for the GitHub social preview (`docs/media/cover.png`)
+- [x] This roadmap
 
 </details>
+
+## 🚫 Not planned
+
+- **The simple-todo-vault rename.** The fork ran as a separately named plugin (own id, `~/.simple-todo-vault` inbox, Mod+Alt+Shift+/ shortcut) so it could sit beside the original. Dropped once upstream took the features: the fork now tracks upstream as `simple-todo`.
