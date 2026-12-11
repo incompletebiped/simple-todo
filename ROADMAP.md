@@ -2,20 +2,32 @@
 
 | | Feature | Priority | Target | Progress |
 |:-:|:--|:-:|:-:|:-:|
-| ✅ | [Shipped](#-shipped) | — | v0.3.1 | 13/13 |
+| 🔨 | [Vault sync loop fix upstream](#-vault-sync-loop-fix-upstream) | High | next upstream release | 2/3 |
+| ✅ | [Shipped](#-shipped) | — | v0.3.2 | 14/14 |
 | 🚫 | [Not planned](#-not-planned) | — | — | — |
 
-<sub>✅ Done · 🔨 In progress · 📋 Planned · 💭 Idea · 🚫 Not planned · Last updated: 2026-12-07</sub>
+<sub>✅ Done · 🔨 In progress · 📋 Planned · 💭 Idea · 🚫 Not planned · Last updated: 2026-12-11</sub>
 
 ---
+
+## 🔨 In progress
+
+### 🔨 Vault sync loop fix upstream
+
+A stray `%%` before a to-do's hidden part made every sync read the line as a new to-do and write it back with one more hidden part, until a note reached 296 MB and took Obsidian and the plugin down.
+
+- [x] Fix the parser, collapse piled-up hidden parts, refuse notes over 5 MB (fork `main`)
+- [x] Open a pull request on csavur/simple-todo ([#16](https://github.com/csavur/simple-todo/pull/16))
+- [ ] Upstream merges and releases it
 
 ## ✅ Shipped
 
 <details>
 <summary>Show completed work</summary>
 
-**Synced with upstream** · 2026-12-07
+**Synced with upstream** · 2026-12-07 to 2026-12-11
 - [x] Fork main matches csavur/simple-todo 0.3.1, which merged the fork's work (#4, #5, #6)
+- [x] Fork main takes csavur/simple-todo 0.3.2 (the agent skill is opt-in)
 
 **Contributed upstream** · 2026-11-19 to 2026-12-01
 - [x] Lists kept in step with an Obsidian vault folder (#4)
@@ -29,6 +41,7 @@
 - [x] v0.1.0: Markdown to-dos with priorities, due days, tags and lists in Orca's sidebar, and an agent skill for adding to-dos
 - [x] v0.2.0: agents that report back
 - [x] v0.3.0 / v0.3.1: colors, simpler list menu, inbox read in any encoding, new screenshots
+- [x] v0.3.2: the agent skill is opt-in
 
 **Fork only**
 - [x] Cover image for the GitHub social preview (`docs/media/cover.png`)
