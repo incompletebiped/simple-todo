@@ -3,10 +3,11 @@
 | | Feature | Priority | Target | Progress |
 |:-:|:--|:-:|:-:|:-:|
 | 🔨 | [Vault sync loop fix upstream](#-vault-sync-loop-fix-upstream) | High | next upstream release | 2/3 |
+| 🔨 | [Done days across time zones](#-done-days-across-time-zones) | High | next upstream release | 1/2 |
 | ✅ | [Shipped](#-shipped) | — | v0.3.2 | 14/14 |
 | 🚫 | [Not planned](#-not-planned) | — | — | — |
 
-<sub>✅ Done · 🔨 In progress · 📋 Planned · 💭 Idea · 🚫 Not planned · Last updated: 2026-12-11</sub>
+<sub>✅ Done · 🔨 In progress · 📋 Planned · 💭 Idea · 🚫 Not planned · Last updated: 2026-12-12</sub>
 
 ---
 
@@ -19,6 +20,13 @@ A stray `%%` before a to-do's hidden part made every sync read the line as a new
 - [x] Fix the parser, collapse piled-up hidden parts, refuse notes over 5 MB (fork `main`)
 - [x] Open a pull request on csavur/simple-todo ([#16](https://github.com/csavur/simple-todo/pull/16))
 - [ ] Upstream merges and releases it
+
+### 🔨 Done days across time zones
+
+Two machines in different time zones showed a to-do finished near midnight on different ✅ days, and each rewrote the note to its own day every 20 seconds or so. A note now keeps the ✅ day already written when the to-do was finished on that day somewhere in the world.
+
+- [x] Keep a written done day that fits another time zone (fork `main`, 0.3.3)
+- [ ] Open a pull request on csavur/simple-todo
 
 ## ✅ Shipped
 
