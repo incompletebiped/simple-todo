@@ -3,7 +3,7 @@
 | | Feature | Priority | Target | Progress |
 |:-:|:--|:-:|:-:|:-:|
 | 🔨 | [Vault sync loop fix upstream](#-vault-sync-loop-fix-upstream) | High | next upstream release | 2/3 |
-| 🔨 | [Safe syncing across machines](#-safe-syncing-across-machines) | High | next upstream release | 4/5 |
+| 🔨 | [Safe syncing across machines](#-safe-syncing-across-machines) | High | next upstream release | 6/7 |
 | ✅ | [Shipped](#-shipped) | — | v0.3.2 | 14/14 |
 | 🚫 | [Not planned](#-not-planned) | — | — | — |
 
@@ -29,6 +29,8 @@ Machines sharing one vault folder must never disagree on how a note reads: two t
 - [x] Follow a note's order when it was changed there and not here (0.3.4)
 - [x] Simulated machines in different zones and orders settle on one note within a round (tests)
 - [x] Stop writing a note this machine keeps putting back over another's change, and any write that would balloon a note; say so once (0.3.4)
+- [x] Newest edit wins: each to-do carries when it was last edited (`edited:`, a moment in UTC), so when two machines changed it while apart, or Obsidian Sync brings back an older copy, the later edit stays on both (0.3.5)
+- [x] Tests for Obsidian closed on one machine, edits on both while apart, and both machines' lines kept by a merge (0.3.5)
 - [ ] Open a pull request on csavur/simple-todo
 
 ## ✅ Shipped
