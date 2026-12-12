@@ -3,7 +3,7 @@
 | | Feature | Priority | Target | Progress |
 |:-:|:--|:-:|:-:|:-:|
 | 🔨 | [Vault sync loop fix upstream](#-vault-sync-loop-fix-upstream) | High | next upstream release | 2/3 |
-| 🔨 | [Done days across time zones](#-done-days-across-time-zones) | High | next upstream release | 1/2 |
+| 🔨 | [Safe syncing across machines](#-safe-syncing-across-machines) | High | next upstream release | 4/5 |
 | ✅ | [Shipped](#-shipped) | — | v0.3.2 | 14/14 |
 | 🚫 | [Not planned](#-not-planned) | — | — | — |
 
@@ -21,11 +21,14 @@ A stray `%%` before a to-do's hidden part made every sync read the line as a new
 - [x] Open a pull request on csavur/simple-todo ([#16](https://github.com/csavur/simple-todo/pull/16))
 - [ ] Upstream merges and releases it
 
-### 🔨 Done days across time zones
+### 🔨 Safe syncing across machines
 
-Two machines in different time zones showed a to-do finished near midnight on different ✅ days, and each rewrote the note to its own day every 20 seconds or so. A note now keeps the ✅ day already written when the to-do was finished on that day somewhere in the world.
+Machines sharing one vault folder must never disagree on how a note reads: two that do rewrite it in turn every few seconds, and a sync service merging those writes can splice lines together until the note balloons (the 296 MB note). A desktop on Eastern time and a laptop on Central did exactly that with ✅ days, and machines with the list in a different order would too.
 
-- [x] Keep a written done day that fits another time zone (fork `main`, 0.3.3)
+- [x] Keep a written ✅ day that fits another time zone (0.3.3)
+- [x] Follow a note's order when it was changed there and not here (0.3.4)
+- [x] Simulated machines in different zones and orders settle on one note within a round (tests)
+- [x] Stop writing a note this machine keeps putting back over another's change, and any write that would balloon a note; say so once (0.3.4)
 - [ ] Open a pull request on csavur/simple-todo
 
 ## ✅ Shipped
